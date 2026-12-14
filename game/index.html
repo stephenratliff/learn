@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<!--
+SHADOW DUNGEON — FRONTEND ONLY BUILD
+Single file. No server, no backend, no build step, no npm, no CDN.
+How to run:
+  1. Double-click this file, OR drag it into any browser
+  2. OR upload it to any static host (see README.txt) as index.html
+  3. Press Enter to start. Saves use localStorage only (stays in the browser).
+Controls: WASD move, J/Space attack, E whirlwind, K dash, Q potion, P pause, H help, T save, Y load, Enter descend, R restart, B/N/M shop.
+-->
+
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shadow Dungeon — HD</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#0d0a08;color:#eee;font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;overflow:hidden}
+#wrap{width:1160px;max-width:100vw;margin:0 auto;padding:10px 10px 8px}
+header{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:linear-gradient(180deg,#2a1e14,#17100b);border:1px solid #6b4d2a;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.6)}
+header b{color:#ffd76a;letter-spacing:.12em} header span{color:#cfb793;font-size:13px} .pill{padding:4px 10px;border:1px solid #6b4d2a;border-radius:999px;background:#1e140d;font-size:13px}
+#stage{position:relative;margin-top:10px;border:1px solid #6b4d2a;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#2b1f14 0%,#17100b 55%,#0a0705 100%);box-shadow:0 12px 40px rgba(0,0,0,.7)}
+canvas{display:block;width:100%;height:auto;background:transparent}
+#bossbar{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:420px;display:none;text-align:center}
+#bossbar .label{font-weight:800;letter-spacing:.18em;color:#ff6ee2;text-shadow:0 0 12px #ff2ad1;font-size:13px}
+#bossbar .track{height:12px;border:1px solid #ff6ee2;border-radius:999px;background:#1a0a16;overflow:hidden;margin-top:4px}
+#bossbar .fill{height:100%;width:100%;background:linear-gradient(90deg,#ff2ad1,#ff9df0,#ff2ad1);transition:width .2s}
+#lowhp{position:absolute;inset:0;pointer-events:none;display:none;box-shadow:inset 0 0 90px 30px rgba(255,20,40,.55);animation:pulse 0.9s infinite}
+@keyframes pulse{0%,100%{opacity:.7}50%{opacity:1}}
+#hud{display:grid;grid-template-columns:1.35fr .9fr 1fr;gap:10px;margin-top:10px}
+.panel{background:linear-gradient(180deg,#241810,#17100b);border:1px solid #6b4d2a;border-radius:12px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.row{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:14px}
+.icon{width:26px;text-align:center;font-size:18px}
+.bar{flex:1;height:16px;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:#0f0a07;overflow:hidden;position:relative}
+.bar i{display:block;height:100%;border-radius:999px;transition:width .18s}
+#hpFill{background:linear-gradient(90deg,#2ee66b,#ffd23e 55%,#ff3b3b);box-shadow:0 0 12px rgba(255,60,60,.6)}
+#mpFill{background:linear-gradient(90deg,#2a8bff,#6ee2ff);box-shadow:0 0 12px rgba(60,160,255,.6)}
+#xpFill{background:linear-gradient(90deg,#ffd76a,#fff0b0)}
+.num{width:86px;text-align:right;font-variant-numeric:tabular-nums;color:#ffe9b0;font-weight:700}
+.cool{display:flex;gap:8px;margin-top:8px} .cool div{flex:1;text-align:center;padding:7px 4px;border-radius:10px;border:1px solid #6b4d2a;background:#1a110a;font-size:12px;line-height:1.3} .cool b{font-size:13px;letter-spacing:.06em} .ready{color:#7dffb0} .wait{color:#ffb0b0}
+#minimap{width:100%;height:86px;border:1px solid #6b4d2a;border-radius:8px;background:#14100c}
+#log{height:86px;overflow:hidden;font-size:12.5px;line-height:1.45;color:#cbb694} #log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#controls{margin-top:8px;text-align:center;color:#9a8566;font-size:12px;letter-spacing:.04em}
+.overlay{position:absolute;inset:0;display:none;place-items:center;background:rgba(6,3,2,.78);backdrop-filter:blur(3px);z-index:5;text-align:center;padding:20px}
+.overlay.show{display:grid} .card{max-width:620px;background:linear-gradient(180deg,#2e2012,#18100a);border:1px solid #d9a94e;border-radius:16px;padding:22px 26px;box-shadow:0 20px 60px rgba(0,0,0,.7)} .card h1{margin:0 0 6px;font-size:38px;letter-spacing:.14em;background:linear-gradient(180deg,#fff2b0,#ff9a2e 60%,#ff3b3b);-webkit-background-clip:text;background-clip:text;color:transparent} .card h2{margin:0 0 8px;font-size:26px;letter-spacing:.1em} .card p{color:#d6c2a0;line-height:1.6} kbd{background:#0f0a07;border:1px solid #6b4d2a;border-bottom-width:3px;border-radius:6px;padding:2px 7px;font-family:ui-monospace,monospace;font-size:12px;color:#ffd76a}
+.btn{display:inline-block;margin:8px 4px 0;padding:10px 18px;border-radius:999px;border:1px solid #d9a94e;background:linear-gradient(180deg,#ffd76a,#ff8a2e);color:#201204;font-weight:800;letter-spacing:.06em;cursor:pointer}
+.btn.ghost{background:#1e140d;color:#ffd76a} .shop{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:14px 0} .shop div{border:1px solid #6b4d2a;border-radius:12px;padding:12px;background:#1c120a} .shop b{color:#ffd76a}
+</style></head><body>
+<div id="wrap">
+<header><div><b>♞ SHADOW DUNGEON</b> <span>— Diablo-like isometric • HD</span></div><div style="display:flex;gap:8px"><span class="pill" id="hLevel">LVL 1 • DUNGEON 1</span><span class="pill" id="hGold">🪙 0 • 💀 0</span><span class="pill" id="hStats">⚔️ 8 • 🛡️ 0 • 🧪 2</span></div></header>
+<div id="stage">
+<canvas id="game" width="1140" height="560"></canvas>
+<div id="bossbar"><div class="label">♛ LORD MALPHAS</div><div class="track"><div class="fill" id="bossFill"></div></div><div id="bossNums" style="font-size:12px;color:#ffcaff;margin-top:3px"></div></div>
+<div id="lowhp"></div>
+<div class="overlay show" id="titleOv"><div class="card"><div style="font-size:34px">🔥 🏰 🔥</div><h1>SHADOW DUNGEON</h1><p>A Diablo-like action adventure. Clear 5 levels. Kill <b style="color:#ff6ee2">Lord Malphas</b> on Level 5.</p><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; <kbd>J</kbd> attack &nbsp; <kbd>E</kbd> whirlwind &nbsp; <kbd>K</kbd> dash &nbsp; <kbd>Q</kbd> potion<br><kbd>P</kbd> pause &nbsp; <kbd>H</kbd> help &nbsp; <kbd>T</kbd> save &nbsp; <kbd>Y</kbd> load &nbsp; <kbd>Enter</kbd> start / descend</p><button class="btn" onclick="startGame()">▶ PRESS ENTER TO DESCEND</button><p style="font-size:12px">Shop on Level Clear: <kbd>B</kbd> potion 10g &nbsp; <kbd>N</kbd> sword +3 • 30g &nbsp; <kbd>M</kbd> armor +1 • 25g</p></div></div>
+<div class="overlay" id="pauseOv"><div class="card"><h2>⏸ PAUSED</h2><p>Press <kbd>P</kbd> to resume • <kbd>H</kbd> for help</p></div></div>
+<div class="overlay" id="helpOv"><div class="card"><h2>📖 HELP</h2><p><kbd>WASD</kbd> Move • <kbd>J</kbd> / <kbd>Space</kbd> Attack • <kbd>E</kbd> Whirlwind (25 mana) • <kbd>K</kbd> Dash (i-frames) • <kbd>Q</kbd> Potion<br><kbd>T</kbd> Save • <kbd>Y</kbd> Load • Avoid lava. Dash through enemies. Whirlwind when surrounded.</p><button class="btn ghost" onclick="toggleHelp()">Close (H)</button></div></div>
+<div class="overlay" id="clearOv"><div class="card"><h2>✦ PORTAL FOUND ✦</h2><p id="clearText"></p><div class="shop"><div><b>🧪 Potion</b><br>+1 potion • 10g<br><button class="btn" onclick="buy('potion')">Buy (B)</button></div><div><b>⚔️ Sword</b><br>+3 DMG • 30g<br><button class="btn" onclick="buy('sword')">Buy (N)</button></div><div><b>🛡️ Armor</b><br>+1 Armor • 25g<br><button class="btn" onclick="buy('armor')">Buy (M)</button></div></div><button class="btn" onclick="descend()">▶ DESCEND DEEPER (Enter)</button></div></div>
+<div class="overlay" id="overOv"><div class="card"><h2 style="color:#ff4d5e">☠ YOU DIED ☠</h2><p id="overText"></p><p>Tip: Dash through enemies — you're invulnerable while dashing. Don't stand in lava.</p><button class="btn" onclick="restart()">↻ Try again (R)</button> <button class="btn ghost" onclick="loadGame()">Load save (Y)</button></div></div>
+<div class="overlay" id="winOv"><div class="card"><h2 style="color:#ffd76a">★ VICTORY ★</h2><p id="winText"></p><p>Malphas is dead. The Shadow Dungeon is cleansed. You are a legend.</p><button class="btn" onclick="restart()">↻ Play again (R)</button></div></div>
+</div>
+<div id="hud">
+<div class="panel"><div class="row"><span class="icon">♥️</span><b>HP</b><div class="bar"><i id="hpFill"></i></div><span class="num" id="hpNum"></span></div>
+<div class="row"><span class="icon">◆</span><b>MP</b><div class="bar"><i id="mpFill"></i></div><span class="num" id="mpNum"></span></div>
+<div class="row"><span class="icon">★</span><b>XP</b><div class="bar"><i id="xpFill"></i></div><span class="num" id="xpNum"></span></div>
+<div class="cool"><div><b id="dashLabel" class="ready">DASH READY</b><br><span style="color:#9a8566">K • i-frames</span></div><div><b id="whirlLabel" class="ready">WHIRLWIND READY</b><br><span style="color:#9a8566">E • 25 mana • AoE</span></div><div><b>ORTHO CAM</b><br><span style="color:#9a8566">Smooth • Deadzone</span></div></div></div>
+<div class="panel"><b style="letter-spacing:.12em;font-size:12px;color:#ffd76a">🗺 MINIMAP</b><canvas id="minimap" width="300" height="86"></canvas><div style="font-size:12px;color:#9a8566;margin-top:4px">♞ You &nbsp; <span style="color:#ff6b6b">● Foe</span> &nbsp; <span style="color:#6ee2ff">◎ Portal</span> &nbsp; <span style="color:#ff8a2e">≈ Lava</span></div></div>
+<div class="panel"><b style="letter-spacing:.12em;font-size:12px;color:#ffd76a">📜 LOG</b><div id="log"></div><div style="font-size:12px;color:#9a8566;margin-top:6px">WASD move • J attack • E whirlwind • K dash • Q potion • P pause • H help</div></div>
+</div><div id="controls">Tip: Whirlwind when surrounded. Dash through enemies. Save with T, load with Y. Clear 5 levels.</div>
+</div>
+<script>
+const cv=document.getElementById('game'), ctx=cv.getContext('2d');
+const MAP_W=24, MAP_H=24, TILE_W=58, TILE_H=29;
+let G=null, keys={}, last=performance.now(), time=0;
+function clamp(v,a,b){return v<a?a:v>b?b:v}
+function rnd(a,b){return a+Math.random()*(b-a)}
+function logMsg(s){G.log.unshift(s); G.log=G.log.slice(0,5); document.getElementById('log').innerHTML=G.log.map(x=>'<div>'+x+'</div>').join('')}
+function newGame(){G={state:'Title',level:1,player:{x:2.5,y:2.5,hp:100,max_hp:100,mana:50,max_mana:50,xp:0,xp_next:30,level:1,damage:8,armor:0,gold:0,kills:0,potions:2,facing_x:1,facing_y:0,attack_anim:0,dash_time:0,dash_cd:0,special_cd:0,hurt_cd:0},enemies:[],drops:[],particles:[],floaters:[],log:[],camera:{x:2.5,y:2.5},shake:0,time:0,paused:false,show_help:false,kills_this_level:0}; generateLevel(1); logMsg('Welcome to the Shadow Dungeon.'); logMsg('Find the portal. Survive.');}
+function generateLevel(lv){let map=[]; for(let y=0;y<MAP_H;y++){let row=[]; for(let x=0;x<MAP_W;x++) row.push('Wall'); map.push(row);} let rooms=[]; for(let i=0;i<6;i++){let rw=4+Math.floor(Math.random()*3), rh=4+Math.floor(Math.random()*3), rx=1+Math.floor(Math.random()*(MAP_W-rw-2)), ry=1+Math.floor(Math.random()*(MAP_H-rh-2)); rooms.push({x:rx,y:ry,w:rw,h:rh}); for(let y=ry;y<ry+rh;y++) for(let x=rx;x<rx+rw;x++) map[y][x]='Floor';} for(let i=1;i<rooms.length;i++){let a=rooms[i-1], b=rooms[i], cx=a.x+Math.floor(a.w/2), cy=a.y+Math.floor(a.h/2), tx=b.x+Math.floor(b.w/2), ty=b.y+Math.floor(b.h/2); while(cx!==tx){map[cy][cx]='Floor'; cx+=Math.sign(tx-cx);} while(cy!==ty){map[cy][cx]='Floor'; cy+=Math.sign(ty-cy);} map[ty][tx]='Floor';}
+ // texture: water + lava patches
+ for(let i=0;i<3;i++){let x=2+Math.floor(Math.random()*20), y=2+Math.floor(Math.random()*20); if(map[y][x]==='Floor') map[y][x]='Water';}
+ for(let i=0;i<3;i++){let x=2+Math.floor(Math.random()*20), y=2+Math.floor(Math.random()*20); if(map[y][x]==='Floor') map[y][x]='Lava';}
+ for(let i=0;i<4;i++){let x=2+Math.floor(Math.random()*20), y=2+Math.floor(Math.random()*20); if(map[y][x]==='Floor') map[y][x]='Pillar';}
+ G.map=map; G.level=lv; G.kills_this_level=0; G.enemies=[]; G.drops=[]; G.particles=[]; G.floaters=[];
+ let start=rooms[0]; G.player.x=start.x+1.5; G.player.y=start.y+1.5; G.camera.x=G.player.x; G.camera.y=G.player.y;
+ let end=rooms[rooms.length-1]; let px=end.x+Math.floor(end.w/2), py=end.y+Math.floor(end.h/2); map[py][px]='Portal'; G.portal={x:px+0.5,y:py+0.5};
+ let n=4+lv*2; for(let i=0;i<n;i++){let r=rooms[1+Math.floor(Math.random()*(rooms.length-1))]; let x=r.x+1+Math.random()*(r.w-2), y=r.y+1+Math.random()*(r.h-2); if(map[Math.floor(y)][Math.floor(x)]!=='Floor') continue; let kind=lv>=5&&i===0?'Boss':(Math.random()<0.33?'Imp':Math.random()<0.5?'Skeleton':'Golem'); let hp=kind==='Boss'?180+lv*10:kind==='Golem'?35+lv*6:kind==='Imp'?18+lv*4:22+lv*5; G.enemies.push({x,y,kind,hp,max_hp:hp,damage:kind==='Boss'?14:5+lv,hurt_flash:0,attack_cd:0});}
+ // starter drops
+ for(let i=0;i<3;i++){let r=rooms[Math.floor(Math.random()*rooms.length)]; G.drops.push({x:r.x+1+Math.random()*(r.w-2),y:r.y+1+Math.random()*(r.h-2),kind:['Gold','Potion','Heart'][i]});}
+}
+function tileAt(x,y){if(x<0||y<0||x>=MAP_W||y>=MAP_H) return 'Wall'; return G.map[Math.floor(y)][Math.floor(x)];}
+function iso(x,y){let dx=x-G.camera.x, dy=y-G.camera.y; let sx=cv.width/2+(dx-dy)*TILE_W/2 + (G.shake>0?(Math.random()*4-2):0); let sy=86+(dx+dy)*TILE_H/2 + (G.shake>0?(Math.random()*4-2):0); return [sx,sy];}
+function diamond(cx,cy,w,h,gradStops){let g=ctx.createLinearGradient(cx,cy-h/2,cx,cy+h/2); gradStops.forEach(s=>g.addColorStop(s[0],s[1])); ctx.fillStyle=g; ctx.beginPath(); ctx.moveTo(cx,cy-h/2); ctx.lineTo(cx+w/2,cy); ctx.lineTo(cx,cy+h/2); ctx.lineTo(cx-w/2,cy); ctx.closePath(); ctx.fill(); ctx.strokeStyle='rgba(0,0,0,.35)'; ctx.lineWidth=1; ctx.stroke();}
+function drawTile(x,y){let [sx,sy]=iso(x+0.5,y+0.5); let t=G.map[y][x]; let dx=x-G.player.x, dy=y-G.player.y, dist=Math.hypot(dx,dy); let dim=dist>13?0.45:dist>9?0.65:dist>5?0.85:1;
+ if(t==='Floor'){let checker=(x+y)%2===0; let base=checker?'#6b4e33':'#5a4130', light=checker?'#8a6a48':'#6f543a'; diamond(sx,sy,TILE_W,TILE_H,[[0,light],[1,base]]); ctx.globalAlpha=0.25*dim; ctx.fillStyle='#000'; ctx.beginPath(); ctx.moveTo(sx,sy-TILE_H/2); ctx.lineTo(sx+TILE_W/2,sy); ctx.lineTo(sx,sy+TILE_H/2); ctx.lineTo(sx-TILE_W/2,sy); ctx.closePath(); ctx.fill(); ctx.globalAlpha=1; // speckles
+  let h=(x*7+y*13)%5; if(h===0){ctx.fillStyle='rgba(255,220,170,.35)'; ctx.fillRect(sx-1,sy-1,2,1);} if(h===2){ctx.fillStyle='rgba(0,0,0,.35)'; ctx.fillRect(sx+6,sy+2,4,1);} }
+ else if(t==='Wall'){diamond(sx,sy,TILE_W,TILE_H,[[0,'#e8e0d0'],[1,'#9a938a']]); // block: top + front + side
+  ctx.fillStyle='#c9c0b2'; ctx.beginPath(); ctx.moveTo(sx-TILE_W/2,sy); ctx.lineTo(sx,sy+TILE_H/2); ctx.lineTo(sx,sy+TILE_H/2+14); ctx.lineTo(sx-TILE_W/2,sy+14); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#6e6860'; ctx.beginPath(); ctx.moveTo(sx,sy+TILE_H/2); ctx.lineTo(sx+TILE_W/2,sy); ctx.lineTo(sx+TILE_W/2,sy+14); ctx.lineTo(sx,sy+TILE_H/2+14); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.5)'; ctx.fillRect(sx-10,sy-8,20,2); ctx.fillStyle='rgba(0,0,0,.25)'; ctx.fillRect(sx-TILE_W/2,sy+6,TILE_W,1);
+ }
+ else if(t==='Pillar'){diamond(sx,sy,TILE_W,TILE_H,[[0,'#a89980'],[1,'#6b5f4e']]); ctx.fillStyle='#d9b45a'; ctx.beginPath(); ctx.moveTo(sx-10,sy-18); ctx.lineTo(sx+10,sy-18); ctx.lineTo(sx,sy-6); ctx.closePath(); ctx.fill(); ctx.fillStyle='#8a7a5a'; ctx.fillRect(sx-4,sy-18,8,20); ctx.fillStyle='rgba(255,255,255,.4)'; ctx.fillRect(sx-4,sy-18,2,20);}
+ else if(t==='Water'){let ph=Math.sin(time*2.2+x*0.7+y*0.7)*0.5+0.5; let c1=ph>0.5?'#3aa8ff':'#1e6fd6', c2=ph>0.5?'#0a3a78':'#0a2f5e'; diamond(sx,sy,TILE_W,TILE_H,[[0,c1],[1,c2]]); ctx.fillStyle='rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(sx-6,sy,8,2,0,0,Math.PI*2); ctx.fill();}
+ else if(t==='Lava'){let ph=(Math.sin(time*3+x*1.3+y)+1)/2; let c1=ph>0.66?'#ffd23e':ph>0.33?'#ff5a0a':'#e02000'; diamond(sx,sy,TILE_W,TILE_H,[[0,c1],[1,'#5a0f00']]); ctx.shadowColor='#ff5a0a'; ctx.shadowBlur=14; ctx.fillStyle='#ff8a00'; ctx.beginPath(); ctx.arc(sx+(Math.sin(time*5+x)*4),sy,2.5,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0;}
+ else if(t==='Portal'){let pulse=(Math.sin(time*3.5)+1)/2; diamond(sx,sy,TILE_W,TILE_H,[[0,'#bfffff'],[1,'#0a6a7a']]); ctx.strokeStyle='rgba(110,255,255,'+(0.4+pulse*0.6)+')'; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(sx,sy,14+pulse*10,7+pulse*5,0,0,Math.PI*2); ctx.stroke(); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(sx,sy-4,4,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#6ee2ff'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.fillText('✦',sx,sy+8);}
+}
+function shadow(x,y,w){ctx.fillStyle='rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x,y,w, w*0.38,0,0,Math.PI*2); ctx.fill();}
+function drawKnight(x,y,flash,dash){shadow(x,y+14,16); ctx.save(); ctx.translate(x,y); if(dash){ctx.globalAlpha=.6; ctx.fillStyle='#6ee2ff'; ctx.beginPath(); ctx.ellipse(0,0,16,22,0,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1;}
+ // cloak
+ ctx.fillStyle=flash?'#ff4d5e':'#2e8b4a'; ctx.beginPath(); ctx.moveTo(-10,6); ctx.lineTo(10,6); ctx.lineTo(6,26); ctx.lineTo(-6,26); ctx.closePath(); ctx.fill();
+ // armor
+ ctx.fillStyle=flash?'#fff':'#d8dde2'; ctx.fillRect(-7,-6,14,16); ctx.fillStyle='#8a95a0'; ctx.fillRect(-7,2,14,2);
+ // helmet
+ ctx.fillStyle='#eef2f5'; ctx.beginPath(); ctx.arc(0,-10,9,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#c0392b'; ctx.fillRect(-2,-18,4,6);
+ // sword
+ ctx.save(); ctx.rotate(0.5); ctx.fillStyle='#ffd76a'; ctx.fillRect(10,-2,3,10); ctx.fillStyle='#fff'; ctx.fillRect(11,-18,2,16); ctx.restore();
+ ctx.fillStyle='#fff'; ctx.fillRect(-1,-12,2,2); ctx.restore();}
+function drawEnemy(e){let [sx,sy]=iso(e.x,e.y); shadow(sx,sy+14,15); ctx.save(); ctx.translate(sx,sy); let flash=e.hurt_flash>0; let col=flash?'#ff4d5e':e.kind==='Skeleton'?'#eee8d2':e.kind==='Imp'?'#ff4d4d':e.kind==='Golem'?'#b9af91':'#ff4dd8'; let scale=e.kind==='Boss'?1.35:1; ctx.scale(scale,scale);
+ if(e.kind==='Skeleton'){ctx.fillStyle=col; ctx.beginPath(); ctx.arc(0,-12,8,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#111'; ctx.fillRect(-4,-14,3,3); ctx.fillRect(2,-14,3,3); ctx.fillStyle=col; for(let i=0;i<3;i++) ctx.fillRect(-6,-2+i*4,12,2); ctx.fillStyle='#fff'; ctx.fillRect(-1,-6,2,6);}
+ else if(e.kind==='Imp'){ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(-8,-8); ctx.lineTo(-4,-20); ctx.lineTo(0,-10); ctx.lineTo(4,-20); ctx.lineTo(8,-8); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.arc(0,-6,8,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(0,-8,3,0,Math.PI*2); ctx.fill();}
+ else if(e.kind==='Golem'){ctx.fillStyle=col; ctx.fillRect(-9,-18,18,26); ctx.fillStyle='rgba(0,0,0,.25)'; ctx.fillRect(-9,-4,18,2); ctx.fillRect(-9,4,18,2); ctx.fillStyle='#ff8a00'; ctx.fillRect(-4,-14,3,3); ctx.fillRect(2,-14,3,3);}
+ else {ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(-12,-8); ctx.lineTo(-8,-22); ctx.lineTo(0,-12); ctx.lineTo(8,-22); ctx.lineTo(12,-8); ctx.closePath(); ctx.fill(); ctx.fillStyle='#2a0a2e'; ctx.beginPath(); ctx.arc(0,-6,10,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#ff6ee2'; ctx.fillRect(-5,-10,3,3); ctx.fillRect(2,-10,3,3); ctx.fillStyle='#ffd76a'; ctx.beginPath(); ctx.moveTo(-6,-22); ctx.lineTo(0,-28); ctx.lineTo(6,-22); ctx.closePath(); ctx.fill();}
+ ctx.restore();
+ if(e.hp<e.max_hp){let w=e.kind==='Boss'?56:36, pct=e.hp/e.max_hp; ctx.fillStyle='rgba(0,0,0,.7)'; ctx.fillRect(sx-w/2,sy-34,w,6); ctx.fillStyle=pct>0.5?'#2ee66b':pct>0.25?'#ffd23e':'#ff3b3b'; ctx.fillRect(sx-w/2,sy-34,w*pct,6);}
+ if(e.kind==='Boss'){ctx.fillStyle='#ff6ee2'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.fillText('MALPHAS',sx,sy-40);}
+}
+function drawDrop(d){let [sx,sy]=iso(d.x,d.y); let bob=Math.sin(time*3+d.x*2)*3; shadow(sx,sy+14,10); ctx.save(); ctx.translate(sx,sy-6+bob); ctx.shadowBlur=12;
+ if(d.kind==='Gold'){ctx.shadowColor='#ffd76a'; ctx.fillStyle='#ffd76a'; ctx.beginPath(); ctx.arc(0,0,8,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#fff'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.fillText('$',0,4); ctx.fillStyle='#fff'; ctx.fillText('✦',0,-12);}
+ else if(d.kind==='Potion'){ctx.shadowColor='#2ee66b'; ctx.fillStyle='#2ee66b'; ctx.beginPath(); ctx.arc(0,0,7,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#fff'; ctx.fillRect(-1,-8,2,6); ctx.fillText('⚗',0,4);}
+ else if(d.kind==='Sword'){ctx.shadowColor='#ff8a00'; ctx.fillStyle='#ff8a00'; ctx.save(); ctx.rotate(0.6); ctx.fillRect(-1,-10,2,20); ctx.restore(); ctx.fillStyle='#fff'; ctx.fillText('⚔',0,4);}
+ else if(d.kind==='Armor'){ctx.shadowColor='#6ee2ff'; ctx.fillStyle='#6ee2ff'; ctx.fillRect(-7,-6,14,12); ctx.fillStyle='#0a2a3a'; ctx.fillText('⛨',0,4);}
+ else {ctx.shadowColor='#ff3b5e'; ctx.fillStyle='#ff3b5e'; ctx.font='bold 16px sans-serif'; ctx.fillText('♥',0,5); ctx.font='bold 10px sans-serif'; ctx.fillText('·',0,-10);}
+ ctx.restore(); ctx.shadowBlur=0;}
+function update(dt){if(G.state!=='Playing'||G.paused) return; G.time+=dt; time=G.time; let p=G.player; let mvx=0,mvy=0; if(keys['w']||keys['arrowup']) mvy-=1; if(keys['s']||keys['arrowdown']) mvy+=1; if(keys['a']||keys['arrowleft']) mvx-=1; if(keys['d']||keys['arrowright']) mvx+=1; if(mvx||mvy){let l=Math.hypot(mvx,mvy); mvx/=l; mvy/=l; p.facing_x=mvx; p.facing_y=mvy; let sp=5.2*dt; let nx=p.x+mvx*sp, ny=p.y+mvy*sp; if(tileAt(nx,p.y)==='Floor'||tileAt(nx,p.y)==='Portal'||tileAt(nx,p.y)==='Water') p.x=nx; if(tileAt(p.x,ny)==='Floor'||tileAt(p.x,ny)==='Portal'||tileAt(p.x,ny)==='Water') p.y=ny;}
+ p.mana=Math.min(p.max_mana,p.mana+6*dt); p.dash_cd=Math.max(0,p.dash_cd-dt); p.special_cd=Math.max(0,p.special_cd-dt); p.hurt_cd=Math.max(0,p.hurt_cd-dt); p.attack_anim=Math.max(0,p.attack_anim-dt); p.dash_time=Math.max(0,p.dash_time-dt);
+ // camera smooth + deadzone + lookahead
+ let tx=p.x+p.facing_x*1.35, ty=p.y+p.facing_y*1.35; let dx=tx-G.camera.x, dy=ty-G.camera.y; if(Math.hypot(dx,dy)>0.45){let f=1-Math.exp(-5.5*dt); G.camera.x+=dx*f; G.camera.y+=dy*f;} G.camera.x=clamp(G.camera.x,4,MAP_W-4); G.camera.y=clamp(G.camera.y,3,MAP_H-3);
+ // enemies
+ for(let e of G.enemies){e.hurt_flash=Math.max(0,e.hurt_flash-dt); e.attack_cd-=dt; let dx=p.x-e.x, dy=p.y-e.y, d=Math.hypot(dx,dy); if(d>0.6&&d<9){e.x+=dx/d*1.8*dt; e.y+=dy/d*1.8*dt;} if(d<0.9&&e.attack_cd<=0&&p.dash_time<=0&&p.hurt_cd<=0){let dmg=Math.max(1,e.damage-p.armor); p.hp-=dmg; p.hurt_cd=0.6; G.shake=0.25; addFloater(p.x,p.y,'-'+dmg,'#ff6b6b'); logMsg('Hit for '+dmg+'!'); e.attack_cd=0.9; if(p.hp<=0){p.hp=0; G.state='GameOver'; document.getElementById('overText').textContent='Reached Dungeon '+G.level+' • Kills '+p.kills+' • Gold '+p.gold+' • Level '+p.level; show('overOv');}}}
+ // lava damage
+ if(tileAt(p.x,p.y)==='Lava'&&p.hurt_cd<=0){p.hp-=5; p.hurt_cd=0.6; G.shake=0.2; addFloater(p.x,p.y,'-5 LAVA','#ff8a00'); if(p.hp<=0){G.state='GameOver'; show('overOv');}}
+ // drops
+ G.drops=G.drops.filter(d=>{let dx=d.x-p.x, dy=d.y-p.y; if(Math.hypot(dx,dy)<0.7){if(d.kind==='Gold'){p.gold+=5; logMsg('+5 gold'); addFloater(p.x,p.y,'+5g','#ffd76a');} else if(d.kind==='Potion'){p.potions++; logMsg('Picked up potion');} else if(d.kind==='Heart'){p.hp=Math.min(p.max_hp,p.hp+25); logMsg('+25 HP');} return false;} return true;});
+ // portal
+ if(tileAt(p.x,p.y)==='Portal'){G.state='LevelClear'; document.getElementById('clearText').textContent='Level '+G.level+' cleared! Gold '+p.gold+' • Potions '+p.potions+' • DMG '+p.damage+' • Armor '+p.armor; show('clearOv');}
+ G.shake=Math.max(0,G.shake-dt);
+ for(let pt of G.particles){pt.life-=dt; pt.x+=pt.vx*dt; pt.y+=pt.vy*dt;}
+ G.particles=G.particles.filter(x=>x.life>0); for(let f of G.floaters){f.life-=dt; f.y-=dt*0.8;} G.floaters=G.floaters.filter(x=>x.life>0);
+}
+function addFloater(x,y,txt,col){G.floaters.push({x,y,text:txt,color:col,life:1});}
+function attack(){if(G.state!=='Playing'||G.paused) return; let p=G.player; p.attack_anim=0.18; let ax=p.x+p.facing_x*1.2, ay=p.y+p.facing_y*1.2; let hit=false; for(let e of G.enemies){if(Math.hypot(e.x-ax,e.y-ay)<1.2){e.hp-=p.damage; e.hurt_flash=0.25; G.shake=0.12; addFloater(e.x,e.y,'-'+p.damage,'#ffd76a'); hit=true; for(let i=0;i<6;i++) G.particles.push({x:e.x,y:e.y,vx:rnd(-2,2),vy:rnd(-2,0),life:0.4,ch:'*',color:'#ffd76a'}); if(e.hp<=0){p.kills++; G.kills_this_level++; p.xp+=8; if(p.xp>=p.xp_next){p.xp-=p.xp_next; p.level++; p.xp_next+=20; p.damage+=2; p.max_hp+=12; p.hp=p.max_hp; logMsg('LEVEL UP! Level '+p.level+' • +2 DMG • +12 HP');} if(Math.random()<0.5) G.drops.push({x:e.x,y:e.y,kind:'Gold'}); if(Math.random()<0.18) G.drops.push({x:e.x,y:e.y,kind:'Potion'}); if(e.kind==='Boss'){G.state='Victory'; document.getElementById('winText').textContent='Final Level '+p.level+' • Kills '+p.kills+' • Gold '+p.gold; show('winOv');}}}} G.enemies=G.enemies.filter(e=>e.hp>0); if(!hit) for(let i=0;i<3;i++) G.particles.push({x:ax,y:ay,vx:rnd(-1,1),vy:rnd(-1,0),life:0.3,ch:'·',color:'#fff'});}
+function whirlwind(){let p=G.player; if(p.mana<25||p.special_cd>0){logMsg(p.mana<25?'Not enough mana!':'Whirlwind on cooldown'); return;} p.mana-=25; p.special_cd=2.5; G.shake=0.25; for(let e of G.enemies){if(Math.hypot(e.x-p.x,e.y-p.y)<2.2){e.hp-=p.damage*2; e.hurt_flash=0.3; addFloater(e.x,e.y,'-'+(p.damage*2),'#6ee2ff');}} for(let i=0;i<28;i++){let a=i/28*Math.PI*2; G.particles.push({x:p.x+Math.cos(a)*1.4,y:p.y+Math.sin(a)*1.4,vx:Math.cos(a)*3,vy:Math.sin(a)*3,life:0.45,ch:'✦',color:'#6ee2ff'});} G.enemies=G.enemies.filter(e=>e.hp>0); logMsg('WHIRLWIND!');}
+function dash(){let p=G.player; if(p.dash_cd>0) return; p.dash_cd=1.2; p.dash_time=0.22; p.x+=p.facing_x*1.8; p.y+=p.facing_y*1.8; for(let i=0;i<8;i++) G.particles.push({x:p.x,y:p.y,vx:rnd(-1,1),vy:rnd(-1,0),life:0.35,ch:'≈',color:'#6ee2ff'});}
+function drink(){let p=G.player; if(p.potions<=0){logMsg('No potions!'); return;} p.potions--; p.hp=Math.min(p.max_hp,p.hp+Math.floor(p.max_hp*0.45)); logMsg('Drank potion • +45% HP'); addFloater(p.x,p.y,'+HP','#2ee66b');}
+function buy(kind){let p=G.player; if(kind==='potion'&&p.gold>=10){p.gold-=10; p.potions++; logMsg('Bought potion');} else if(kind==='sword'&&p.gold>=30){p.gold-=30; p.damage+=3; logMsg('Bought sword • +3 DMG');} else if(kind==='armor'&&p.gold>=25){p.gold-=25; p.armor+=1; logMsg('Bought armor • +1 Armor');} else logMsg('Not enough gold!'); updateHUD();}
+function startGame(){if(G.state==='Title'){G.state='Playing'; hideAll();} }
+function descend(){hideAll(); generateLevel(G.level+1); G.state='Playing'; logMsg('Descended to Dungeon '+(G.level)+'. Harder!');}
+function restart(){newGame(); hideAll(); G.state='Playing';}
+function show(id){document.getElementById(id).classList.add('show');}
+function hideAll(){['titleOv','pauseOv','helpOv','clearOv','overOv','winOv'].forEach(id=>document.getElementById(id).classList.remove('show'));}
+function toggleHelp(){G.show_help=!G.show_help; document.getElementById('helpOv').classList.toggle('show',G.show_help);}
+function saveGame(){try{localStorage.setItem('shadowDungeonHD',JSON.stringify({p:G.player,level:G.level})); logMsg('Saved!');}catch(e){logMsg('Save blocked by browser - still playable');}}
+function loadGame(){let s=null; try{s=localStorage.getItem('shadowDungeonHD');}catch(e){}  if(!s){logMsg('No save found'); return;} let d=JSON.parse(s); G.player=d.p; G.level=d.level; generateLevel(d.level); G.state='Playing'; hideAll(); logMsg('Loaded save.');}
+function render(){ctx.clearRect(0,0,cv.width,cv.height);
+ // vignette
+ let vg=ctx.createRadialGradient(cv.width/2,cv.height/2,180,cv.width/2,cv.height/2,620); vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.55)'); 
+ let tiles=[]; for(let y=0;y<MAP_H;y++) for(let x=0;x<MAP_W;x++) tiles.push([x,y]); tiles.sort((a,b)=>(a[0]+a[1])-(b[0]+b[1])); for(let [x,y] of tiles) drawTile(x,y);
+ for(let d of G.drops) drawDrop(d);
+ for(let pt of G.particles){let [sx,sy]=iso(pt.x,pt.y); ctx.fillStyle=pt.color; ctx.font='bold 13px sans-serif'; ctx.textAlign='center'; ctx.fillText(pt.ch,sx,sy-6);}
+ let es=[...G.enemies].sort((a,b)=>(a.x+a.y)-(b.x+b.y)); for(let e of es) drawEnemy(e);
+ let p=G.player; let [psx,psy]=iso(p.x,p.y);
+ // torch glow
+ let tg=ctx.createRadialGradient(psx,psy,10,psx,psy,110); tg.addColorStop(0,'rgba(255,200,80,.28)'); tg.addColorStop(1,'rgba(255,200,80,0)'); ctx.fillStyle=tg; ctx.beginPath(); ctx.arc(psx,psy,110,0,Math.PI*2); ctx.fill();
+ drawKnight(psx,psy,p.hurt_cd>0,p.dash_time>0);
+ if(p.attack_anim>0){let ax=psx+p.facing_x*34, ay=psy-8+p.facing_y*17; ctx.save(); ctx.translate(ax,ay); ctx.rotate(Math.atan2(p.facing_y,p.facing_x)); ctx.strokeStyle='rgba(255,255,255,.9)'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(0,0,18,-0.8,0.8); ctx.stroke(); ctx.strokeStyle='rgba(255,215,106,.8)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(0,0,26,-0.5,0.5); ctx.stroke(); ctx.restore();}
+ for(let f of G.floaters){let [sx,sy]=iso(f.x,f.y); ctx.fillStyle='#000'; ctx.font='bold 14px sans-serif'; ctx.textAlign='center'; ctx.fillText(f.text,sx+1,sy-22+1); ctx.fillStyle=f.color; ctx.fillText(f.text,sx,sy-22);}
+ ctx.fillStyle=vg; ctx.fillRect(0,0,cv.width,cv.height);
+ // minimap
+ let mm=document.getElementById('minimap'), m2=mm.getContext('2d'); m2.clearRect(0,0,300,86); m2.fillStyle='#14100c'; m2.fillRect(0,0,300,86); for(let y=0;y<MAP_H;y++) for(let x=0;x<MAP_W;x++){let t=G.map[y][x]; m2.fillStyle=t==='Wall'?'#8a8a8a':t==='Water'?'#1e6fd6':t==='Lava'?'#ff5a0a':t==='Portal'?'#6ee2ff':t==='Pillar'?'#d9b45a':'#5a4130'; m2.fillRect(x*12.5,y*3.58,12,3);} for(let e of G.enemies){m2.fillStyle=e.kind==='Boss'?'#ff2ad1':'#ff3b3b'; m2.fillRect(e.x*12.5-2,e.y*3.58-2,4,4);} m2.fillStyle='#2ee66b'; m2.beginPath(); m2.arc(p.x*12.5,p.y*3.58,4,0,Math.PI*2); m2.fill(); m2.strokeStyle='rgba(255,255,255,.6)'; m2.stroke();
+}
+function updateHUD(){if(!G) return; let p=G.player; document.getElementById('hLevel').textContent='LVL '+p.level+' • DUNGEON '+G.level; document.getElementById('hGold').textContent='🪙 '+p.gold+' • 💀 '+p.kills; document.getElementById('hStats').textContent='⚔️ '+p.damage+' • 🛡️ '+p.armor+' • 🧪 '+p.potions;
+ document.getElementById('hpFill').style.width=(p.hp/p.max_hp*100)+'%'; document.getElementById('hpNum').textContent=p.hp+' / '+p.max_hp; document.getElementById('mpFill').style.width=(p.mana/p.max_mana*100)+'%'; document.getElementById('mpNum').textContent=Math.floor(p.mana)+' / '+p.max_mana; document.getElementById('xpFill').style.width=(p.xp/p.xp_next*100)+'%'; document.getElementById('xpNum').textContent=p.xp+' / '+p.xp_next;
+ let boss=G.enemies.find(e=>e.kind==='Boss'); let bb=document.getElementById('bossbar'); if(boss&&G.state==='Playing'){bb.style.display='block'; document.getElementById('bossFill').style.width=(boss.hp/boss.max_hp*100)+'%'; document.getElementById('bossNums').textContent=boss.hp+' / '+boss.max_hp;} else bb.style.display='none';
+ document.getElementById('lowhp').style.display=(p.hp<p.max_hp*0.3&&G.state==='Playing')?'block':'none';
+ let d=document.getElementById('dashLabel'); d.textContent=p.dash_cd<=0?'DASH READY':'DASH '+p.dash_cd.toFixed(1)+'s'; d.className=p.dash_cd<=0?'ready':'wait'; let w=document.getElementById('whirlLabel'); w.textContent=p.special_cd<=0?'WHIRLWIND READY':'WHIRLWIND '+p.special_cd.toFixed(1)+'s'; w.className=p.special_cd<=0?'ready':'wait';
+}
+function loop(now){let dt=Math.min(0.05,(now-last)/1000); last=now; if(G&&G.state==='Playing'&&!G.paused) update(dt); else if(G) G.time+=dt; time=G?G.time:0; if(G) {render(); updateHUD();} requestAnimationFrame(loop);}
+addEventListener('keydown',e=>{let k=e.key.toLowerCase(); keys[k]=true; if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k)) e.preventDefault();
+ if(k==='enter'){if(G.state==='Title') startGame(); else if(G.state==='LevelClear') descend();}
+ if(k==='r'&&(G.state==='GameOver'||G.state==='Victory')) restart();
+ if(k==='p'&&G.state==='Playing'){G.paused=!G.paused; document.getElementById('pauseOv').classList.toggle('show',G.paused);}
+ if(k==='h'&&G.state==='Playing') toggleHelp();
+ if(k==='t'&&(G.state==='Playing'||G.state==='LevelClear')) saveGame();
+ if(k==='y') loadGame();
+ if(G.state==='Playing'&&!G.paused){if(k==='j'||k===' ') attack(); if(k==='e'||k==='l') whirlwind(); if(k==='k') dash(); if(k==='q'||k==='1') drink(); if(k==='b'&&G.state==='LevelClear') buy('potion');}
+ if(k==='b'&&G.state==='LevelClear') buy('potion'); if(k==='n'&&G.state==='LevelClear') buy('sword'); if(k==='m'&&G.state==='LevelClear') buy('armor');
+});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+newGame(); requestAnimationFrame(loop);
+</script></body></html>
